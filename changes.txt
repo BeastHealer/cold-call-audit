@@ -1,0 +1,136 @@
+CHANGES относительно изначального проекта
+==========================================
+
+Исходное состояние:
+- Telegram-бот (bot.py) принимает видео/mp3
+- Транскрипт: AssemblyAI
+- Анализ: OpenAI (gpt-4.1-mini)
+- Промпт: HR-аудит должностной инструкции (11 пунктов)
+- Хранение: Postgres (chat_id, user_id, telegram file ids)
+- Запуск: python bot.py / docker compose (сервис bot)
+
+
+1. УДАЛЕНО
+----------
+- bot.py (Telegram-бот полностью убран)
+- Зависимости: openai, python-telegram-bot
+- Переменные окружения: TELEGRAM_BOT_TOKEN, ASSEMBLYAI_API_KEY, OPENAI_API_KEY, OPENAI_MODEL
+- Интеграция AssemblyAI (upload / create transcript / poll)
+- Интеграция OpenAI Chat Completions
+- HR-критерии аудита в prompt.md (11 блоков по должностной инструкции)
+
+
+2. ДОБАВЛЕНО / НОВЫЕ ФАЙЛЫ
+--------------------------
+- app.py — FastAPI веб-приложение (загрузка файла, API, страницы)
+- services.py — бизнес-логика: Settings, БД, SpeechKit STT, GigaChat/YandexGPT
+- templates/index.html — главная страница UI (загрузка записи)
+- templates/result.html — страница результата аудита
+- static/styles.css — стили веб-интерфейса
+- static/app.js — клиентская логика загрузки и статуса
+- changes.txt — этот файл
+
+
+3. ТРАНСКРИПЦИЯ: AssemblyAI → Yandex SpeechKit
+----------------------------------------------
+- Загрузка аудио в Yandex Object Storage (boto3 / S3 API)
+- Асинхронное распознавание: longRunningRecognize
+- Ожидание операции через operation.api.cloud.yandex.net
+- Транскрипт с разметкой спикеров («Спикер 1», «Спикер 2»)
+- Поддерживаемые форматы STT: mp3, ogg, opus, wav, flac
+  (видео больше не принимается напрямую)
+
+Новые env-переменные:
+- YANDEX_API_KEY
+- YANDEX_FOLDER_ID
+- YANDEX_BUCKET_NAME
+- YANDEX_ACCESS_KEY_ID
+- YANDEX_SECRET_ACCESS_KEY
+
+
+4. АНАЛИЗ LLM: OpenAI → GigaChat / YandexGPT
+--------------------------------------------
+- analyze_with_gigachat (библиотека gigachat)
+- analyze_with_yandexgpt (REST foundationModels/v1/completion)
+- Выбор провайдера: LLM_PROVIDER=gigachat | yandex
+
+Env для GigaChat:
+- GIGACHAT_AUTH_DATA
+- GIGACHAT_SCOPE
+- GIGACHAT_MODEL
+
+Env для YandexGPT:
+- YANDEX_API_KEY (общий с SpeechKit)
+- YANDEX_FOLDER_ID
+- YANDEX_MODEL
+
+
+5. БИЗНЕС-СЦЕНАРИЙ И ПРОМПТ (prompt.md)
+---------------------------------------
+Было: аудит диалога по должностной инструкции (HR / наставник по персоналу).
+
+Стало: аудит холодного звонка менеджера по продажам (B2B).
+Роль: строгий аудитор отдела продаж (РОП).
+Критерии (7 блоков вместо 11 HR-пунктов):
+  1. Приветствие и представление компании
+  2. Прохождение секретаря / выход на ЛПР
+  3. Открытые вопросы / выявление боли
+  4. Презентация ценности (не чтение прайса)
+  5. Отработка возражений («Дорого», «уже есть поставщик»)
+  6. Инициатива менеджера (вёл диалог, не оправдывался)
+  7. Закрытие на следующий шаг (встреча / КП с дедлайном)
+Модель жёстко пресекает «воду» и оценивает конверсионные действия.
+
+
+6. ИНТЕРФЕЙС: Telegram → Web UI
+------------------------------
+- Веб-страница загрузки записи звонка (drag-and-drop)
+- Прогресс обработки на клиенте
+- Страница результата: аудит (Markdown) + транскрипт
+- Список недавних аудитов на главной
+- Эндпоинты:
+  GET  /                — UI
+  GET  /audits/{id}     — страница результата
+  GET  /api/audits/{id} — JSON результата
+  POST /api/analyze     — загрузка и обработка файла
+
+
+7. БАЗА ДАННЫХ
+--------------
+Схема video_audits упрощена под веб (без Telegram-полей):
+- убраны: chat_id, user_id, username, file_id, file_unique_id
+- добавлено: llm_provider
+- остались: id, created_at, filename, transcript, analysis, status, error_message
+
+Имя БД по умолчанию: stt_audit (было tg_audit).
+
+
+8. ЗАВИСИМОСТИ (requirements.txt)
+---------------------------------
+Добавлено:
+- fastapi, uvicorn[standard], python-multipart, jinja2, markdown
+- gigachat
+- boto3
+
+Удалено:
+- openai
+- python-telegram-bot
+
+
+9. DOCKER / КОНФИГ
+------------------
+- Dockerfile: CMD uvicorn app:app --host 0.0.0.0 --port 8000 (было python bot.py)
+- docker-compose.yml: сервис bot → web, порт 8000, БД stt_audit
+- .env.example: обновлён под SpeechKit + GigaChat/YandexGPT
+- README.md: переписан под веб-аудит холодных звонков
+
+
+10. ЗАПУСК (новое)
+------------------
+Локально:
+  pip install -r requirements.txt
+  uvicorn app:app --reload --host 0.0.0.0 --port 8000
+
+Docker:
+  docker compose up --build
+  → http://localhost:8000

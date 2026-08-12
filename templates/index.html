@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Аудит холодного звонка</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="/">Cold Call Audit</a>
+      <span class="provider">{{ llm_provider }}</span>
+    </header>
+
+    <main class="hero-panel">
+      <h1>Аудит холодного звонка B2B</h1>
+      <p class="lead">Загрузите запись звонка менеджера — транскрипт через Yandex SpeechKit и жёсткий аудит РОПа по 7 конверсионным блокам.</p>
+
+      <form id="upload-form" class="upload-form">
+        <label class="dropzone" id="dropzone" for="file-input">
+          <input id="file-input" type="file" name="file" accept="audio/*,.mp3,.ogg,.opus,.wav,.flac" required />
+          <span class="dropzone-title">Выберите или перетащите запись звонка</span>
+          <span class="dropzone-hint">mp3, ogg, wav, flac · до 500 МБ</span>
+          <span class="file-name" id="file-name"></span>
+        </label>
+        <button type="submit" id="submit-btn">Запустить аудит</button>
+      </form>
+
+      <div class="status" id="status" hidden></div>
+      <div class="progress" id="progress" hidden>
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+    </main>
+
+    {% if recent %}
+    <section class="history">
+      <h2>Недавние аудиты</h2>
+      <ul>
+        {% for item in recent %}
+        <li>
+          <a href="/audits/{{ item.id }}">
+            <span class="hist-name">{{ item.filename }}</span>
+            <span class="hist-meta">#{{ item.id }} · {{ item.status }} · {{ item.llm_provider }} · {{ item.created_at }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
